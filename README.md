@@ -4,11 +4,19 @@ An artificial life simulator built with React, TypeScript, Vite and Canvas 2D. O
 
 ## Run locally
 
-Use Node.js 22.12+ or 24 with npm. From the project root, run `npm ci` and `npm run dev`. For a production preview, run `npm run build` followed by `npm run preview`.
+Install Node.js 22.12+ or 24 (npm is included), then from the project root install dependencies and start the development server:
 
-## Deploy on Vercel
+```sh
+npm ci
+npm run dev
+```
 
-Import the project root into Vercel. The included [vercel.json](./vercel.json) selects Vite, runs `npm run build` and publishes `dist`. No environment variables or database are needed.
+To build and preview the production version:
+
+```sh
+npm run build
+npm run preview
+```
 
 ## Explore
 
