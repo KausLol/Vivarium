@@ -565,6 +565,71 @@ form input {
   height: 20px;
   width: 19px;
 }
+.species-strip {
+  display: grid;
+  gap: 6px;
+}
+.species-strip button {
+  flex-direction: column;
+  height: auto;
+  padding: 7px 6px;
+  gap: 4px;
+  border-width: 1.5px;
+}
+.species-strip button[aria-pressed='true'] {
+  outline: 2px solid var(--blue);
+  border-color: var(--blue);
+  background: #eaeae2;
+}
+.species-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 4px;
+}
+.species-badge b {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  font-size: 11px;
+  color: #121212;
+}
+.species-badge small {
+  font: 500 11px var(--mono);
+}
+button .form-icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.8;
+}
+.forms-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.forms-grid button {
+  flex-direction: column;
+  height: 62px;
+  padding: 4px;
+  gap: 4px;
+  border-width: 1.5px;
+  font-size: 12px;
+}
+.forms-grid button[aria-pressed='true'] {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.morph-actions {
+  flex-wrap: wrap;
+}
+.morph-actions button {
+  padding: 0 11px;
+  height: 38px;
+  font-size: 13px;
+}
 .check {
   gap: 8px;
   cursor: pointer;
@@ -583,7 +648,8 @@ form input {
     background: #303030;
   }
   button.primary:hover,
-  .choices [aria-pressed='true']:hover {
+  .choices [aria-pressed='true']:hover,
+  .forms-grid button[aria-pressed='true']:hover {
     background: #103cda;
   }
   .hud button:enabled:hover {
@@ -608,8 +674,12 @@ form input {
     --pad: 15px;
     --header: 68px;
   }
+  .presets,
   .parameters {
-    gap: 7px;
+    padding: 13px clamp(16px, 1.55vw, 28px);
+  }
+  .parameters {
+    gap: 6px;
   }
   .track {
     margin-top: 4px;
@@ -618,11 +688,11 @@ form input {
     padding: 12px 14px;
   }
   .choices button {
-    height: clamp(60px, 8.8vh, 70px);
+    height: clamp(54px, 8vh, 66px);
     gap: 4px;
   }
   .row {
-    height: 46px;
+    height: 42px;
   }
   main {
     min-height: 610px;

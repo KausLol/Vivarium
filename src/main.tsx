@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Shuffle,
   Grid3X3,
+  Dna,
   SlidersHorizontal,
   Trash2,
   ArrowUpRight,
@@ -40,7 +41,7 @@ import {
   type Snapshot,
 } from './simulation'
 import { Viewport } from './viewport'
-import { Dialog, Display, Guide, Matrix, Glyph, Slider } from './controls'
+import { Dialog, Display, Guide, Matrix, Morphology, Glyph, Slider } from './controls'
 
 const tools = [
   ['Move', Hand, 'Pan when zoomed in'],
@@ -55,6 +56,7 @@ const dialogs = {
   library: 'My worlds',
   save: 'Save world',
   matrix: 'Interaction matrix',
+  morphology: 'Species forms',
   display: 'Display settings',
 }
 const formatTime = (seconds: number) =>
@@ -463,6 +465,11 @@ function App() {
             Interaction matrix
             <ArrowUpRight />
           </button>
+          <button className="row" onClick={() => show('morphology')}>
+            <Dna />
+            Species forms
+            <ArrowUpRight />
+          </button>
           <button className="row" onClick={() => show('display')}>
             <SlidersHorizontal />
             Display settings
@@ -473,6 +480,7 @@ function App() {
       {modal && (
         <Dialog title={dialogs[modal]} close={() => show(null)}>
           {modal === 'matrix' && <Matrix c={c} update={update} />}
+          {modal === 'morphology' && <Morphology c={c} update={update} />}
           {modal === 'display' && <Display c={c} update={update} />}
           {modal === 'guide' && <Guide />}
           {modal === 'save' && (

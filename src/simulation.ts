@@ -6,6 +6,27 @@ export const palettes = {
   Mono: ['#fff', '#bbb', '#777', '#ddd', '#999', '#eee', '#888', '#ccc'],
 }
 export type Palette = keyof typeof palettes
+export const forms = [
+  'amoeba',
+  'cell',
+  'capsule',
+  'flagellate',
+  'ring',
+  'diatom',
+  'spore',
+  'orb',
+] as const
+export type Form = (typeof forms)[number]
+export const formLabels: Record<Form, string> = {
+  amoeba: 'Amoeba',
+  cell: 'Cell',
+  capsule: 'Bacillus',
+  flagellate: 'Swimmer',
+  ring: 'Ring',
+  diatom: 'Diatom',
+  spore: 'Spore',
+  orb: 'Orb',
+}
 export type Tool = 'Move' | 'Attract' | 'Repel' | 'Swirl' | 'Seed' | 'Erase'
 export type Config = {
   preset: number
@@ -20,6 +41,11 @@ export type Config = {
   palette: Palette
   grid: boolean
   wrap: boolean
+  speciesSizes: number[]
+  speciesForms: Form[]
+  membrane: number
+  nuclei: boolean
+  sizePhysics: boolean
 }
 export const MAX = 6000
 export const RATE = 32
@@ -60,8 +86,45 @@ export function rules(p: number, n: number, seed: number) {
     }
   })
 }
+const presetForms: Form[][] = [
+  ['amoeba', 'flagellate', 'cell', 'capsule', 'amoeba', 'orb', 'ring', 'spore'],
+  ['flagellate', 'capsule', 'cell', 'ring', 'flagellate', 'amoeba', 'diatom', 'orb'],
+  ['diatom', 'ring', 'cell', 'orb', 'diatom', 'capsule', 'spore', 'amoeba'],
+  ['flagellate', 'amoeba', 'capsule', 'cell', 'ring', 'orb', 'spore', 'diatom'],
+  ['cell', 'ring', 'amoeba', 'orb', 'diatom', 'flagellate', 'capsule', 'spore'],
+  ['amoeba', 'spore', 'cell', 'ring', 'diatom', 'flagellate', 'capsule', 'orb'],
+]
+const presetSizes: number[][] = [
+  [1.35, 0.95, 1.15, 0.85, 1.45, 0.7, 1.05, 0.9],
+  [1.15, 0.9, 1.25, 1.05, 0.8, 1.3, 0.95, 0.75],
+  [1.2, 1.05, 0.9, 0.75, 1.15, 0.85, 1.0, 1.3],
+  [1.1, 1.35, 0.85, 1.15, 1.0, 0.7, 1.25, 0.95],
+  [1.45, 0.85, 1.35, 0.7, 1.2, 0.8, 1.05, 0.9],
+  [1.3, 0.8, 1.15, 1.0, 0.9, 1.2, 0.85, 0.75],
+]
+export function morphology(p: number, seed: number): { speciesSizes: number[]; speciesForms: Form[] } {
+  if (p >= 0 && p < presetForms.length) {
+    return {
+      speciesSizes: [...presetSizes[p]],
+      speciesForms: [...presetForms[p]],
+    }
+  }
+  const rand = generator(seed + 97)
+  return {
+    speciesSizes: Array.from({ length: 8 }, () => Math.round((0.65 + rand() * 0.9) * 20) / 20),
+    speciesForms: Array.from({ length: 8 }, () => forms[Math.floor(rand() * forms.length)]),
+  }
+}
+export function uniformMorphology(): { speciesSizes: number[]; speciesForms: Form[] } {
+  return {
+    speciesSizes: Array(8).fill(1),
+    speciesForms: Array(8).fill('orb'),
+  }
+}
+
 export function preset(p = 0, seed = 4857): Config {
   const species = [6, 5, 4, 6, 6, 5][p] ?? 3 + (seed % 5)
+  const { speciesSizes, speciesForms } = morphology(p, seed)
   return {
     preset: p,
     seed,
@@ -75,6 +138,11 @@ export function preset(p = 0, seed = 4857): Config {
     size: 100,
     grid: false,
     wrap: true,
+    speciesSizes,
+    speciesForms,
+    membrane: [55, 65, 20, 50, 45, 60][p] ?? 50,
+    nuclei: p !== 2,
+    sizePhysics: true,
   }
 }
 export type Snapshot = {
@@ -97,6 +165,9 @@ export class World {
   private fy = new Float32Array(MAX)
   private head = new Int32Array(4096)
   private next = new Int32Array(MAX)
+  private pairCore = new Float32Array(64)
+  private pairInvCore = new Float32Array(64)
+  private pairFalloff = new Float32Array(64)
   ticks = 0
   pointer: { x: number; y: number; tool: Tool } | null = null
   constructor(c: Config) {
@@ -126,7 +197,15 @@ export class World {
     }
   }
   restore(s: Snapshot) {
-    this.config = structuredClone(s.config)
+    const cfg = structuredClone(s.config)
+    this.config = {
+      ...cfg,
+      speciesSizes: cfg.speciesSizes?.length === 8 ? cfg.speciesSizes : Array(8).fill(1),
+      speciesForms: cfg.speciesForms?.length === 8 ? cfg.speciesForms : Array(8).fill('orb'),
+      membrane: cfg.membrane ?? 0,
+      nuclei: cfg.nuclei ?? false,
+      sizePhysics: cfg.sizePhysics ?? false,
+    }
     this.ticks = s.ticks
     for (let i = 0; i < this.config.count; i++) {
       this.x[i] = (s.particles[i * 5] * this.width) / s.width
@@ -232,9 +311,20 @@ export class World {
     const spin = [0.085, 0.32, 0, 0.012, 0.15, -0.04][p] ?? 0
     const core = p === 2 ? 15 : 11.5
     const strength = Math.min(1.5, 62 / r)
-    const invCore = 1 / core,
-      falloffScale = 2 / (r - core),
-      forceScale = 0.092 * strength
+    const forceScale = 0.092 * strength
+    const { pairCore, pairInvCore, pairFalloff } = this
+    const sizes = c.speciesSizes
+    const useSize = c.sizePhysics && sizes?.length === 8
+    for (let a = 0; a < n; a++) {
+      for (let b = 0; b < n; b++) {
+        const scale = useSize ? 0.5 * (sizes[a] + sizes[b]) : 1
+        const pc = Math.min(r * 0.72, core * scale)
+        const idx = (a << 3) + b
+        pairCore[idx] = pc
+        pairInvCore[idx] = 1 / pc
+        pairFalloff[idx] = 2 / (r - pc)
+      }
+    }
     // Insert after visiting neighbors so each pair contributes exactly once.
     // Each species reads its own row, so the two forces needn't be equal.
     for (let i = 0; i < count; i++) {
@@ -263,10 +353,12 @@ export class World {
             let fa,
               fb,
               turn = 0
-            if (d < core) {
-              fa = fb = 2.6 * (invCore - 1 / d)
+            const ab = (a << 3) + b
+            const pc = pairCore[ab]
+            if (d < pc) {
+              fa = fb = 2.6 * (pairInvCore[ab] - 1 / d)
             } else {
-              const falloff = ((1 - Math.abs((d - core) * falloffScale - 1)) * forceScale) / d
+              const falloff = ((1 - Math.abs((d - pc) * pairFalloff[ab] - 1)) * forceScale) / d
               fa = m[a * n + b] * falloff
               fb = m[b * n + a] * falloff
               turn = spin * falloff
