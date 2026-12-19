@@ -1,51 +1,77 @@
-# [Vivarium](https://vivarium-mu.vercel.app)
+# Vivarium
 
-[![React](https://ziadoua.github.io/m3-Markdown-Badges/badges/React/react2.svg)](https://react.dev/)
-[![TypeScript](https://ziadoua.github.io/m3-Markdown-Badges/badges/TypeScript/typescript2.svg)](https://www.typescriptlang.org/)
-[![Vite](https://ziadoua.github.io/m3-Markdown-Badges/badges/ViteJS/vitejs2.svg)](https://vite.dev/)
-[![MIT License](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceMIT/licencemit2.svg)](LICENSE)
+**[Launch Vivarium](https://vivarium-mu.vercel.app)** · [Try an experiment](#try-an-experiment) · [Run locally](#run-locally)
+
+Vivarium is a browser-based artificial life simulator. Give each species a few rules for attraction and repulsion, then watch thousands of particles form colonies, swirls, and moving chains. The patterns emerge from local interactions.
 
 <p align="center">
   <a href="https://vivarium-mu.vercel.app">
-    <img src="demo.gif" alt="Vivarium simulation preview. Click to launch the live demo." width="900">
+    <img src="demo.gif" alt="Colored particles gathering into moving colonies in Vivarium" width="900">
   </a>
 </p>
 
-An artificial life simulator built with React, TypeScript, Vite and Canvas 2D. Start a six-species colony with 3,600 particles. All computation runs on the device. The app uses no authentication, external APIs or remote fonts.
+The demo opens with **3,600 particles across six species**. Everything runs on your device. No account or installation is required.
 
-<a href="https://vivarium-mu.vercel.app"><strong>Launch Vivarium</strong></a></p>
+## Try an experiment
+
+In the default **Colonies** ecosystem, species A is drawn to B, while B moves away from A. Change one rule to see what happens when both species attract each other.
+
+1. Open **Interaction matrix**. Each row represents the species that reacts, and each column represents the neighbor it reacts to.
+2. Select **B → A** and move the slider from **−18** to **+34**. Leave **A → B** at **+34**.
+3. Close the matrix and watch where the two colors gather. Use **Reset rules** in the matrix to bring back the chase.
+
+The two directions are independent. Positive values pull particles together, and negative values push them apart. At very short distances, all particles repel each other.
+
+## Explore the simulation
+
+| Control | What you can do |
+| --- | --- |
+| **Ecosystem** | Switch between Colonies, Vortex, Lattice, Tides, Orbits, and Bloom. Use **Randomize** for new rules and starting positions. |
+| **Parameters** | Simulate up to 6,000 particles across eight species. Adjust force radius, friction, and motion trails as the world runs. |
+| **Species forms** | Choose a shape and size for each species. Enable size-based collisions to give larger particles more space. |
+| **Canvas tools** | Drag to attract, repel, swirl, or erase particles. Select **Seed**, choose a species color, and paint new particles into the world. |
+| **Playback** | Press <kbd>Space</kbd> to pause or resume. Step forward one tick, change speed from 0.5× to 4×, or restart with the same seed and current settings. |
+| **Display settings** | Switch palettes, adjust membranes, toggle cell nuclei, or let particles wrap across the edges. |
+
+**Save world** captures positions, velocities, rules, and simulation time. Reopen a snapshot from **My worlds** to continue the simulation. Saves stay in the current browser profile on the same site, so clearing site data removes them. Use the camera to download a PNG of the current view.
 
 ## Run locally
 
-Install Node.js 22.12+ or 24 (npm is included), then from the project root install dependencies and start the development server:
+Use Node.js 22.12+ or 24 with npm.
 
 ```sh
+git clone https://github.com/KausLol/Vivarium.git
+cd Vivarium
 npm ci
 npm run dev
 ```
 
-To build and preview the production version:
+Open the local URL printed by Vite.
+
+### Build and deploy
+
+Run `npm run build` to type-check the project and build the static site in `dist/`. Run `npm run preview` to serve that build locally.
+
+To deploy on Vercel, import the repository with the project root as the root directory. [vercel.json](vercel.json) sets the build command and output directory. No database, API keys, or environment variables are required.
+
+### Run tests
 
 ```sh
 npm run build
-npm run preview
+npm test
 ```
 
-## Explore
+Playwright starts a preview on port `4199` and checks snapshot restoration, controls, PNG export, and desktop and mobile layouts. Screenshots go to `test-results/`.
 
-- Select a preset or randomize the interactions and starting positions. Restart reuses the current seed with the current settings.
-- The interaction matrix sets the response of each row species to each column species. Negative values repel, positive values attract. Short-range repulsion and preset-specific rotation also shape motion.
-- Use the magnet, repel, swirl, seed or erase tools by pressing and dragging. Choose a species color after selecting Seed. Zoom in to pan with the hand tool or right-drag.
-- Press Space to pause or resume. Step advances one physics tick. One simulated second is 32 ticks. At high densities or large force radii, playback may run slower than the selected rate to keep the interface responsive.
-- Save world stores the current positions, velocities, time and settings in local storage. Saves belong to the current browser profile and origin. Clearing site data removes them. The camera exports a PNG without the interface.
+Tests use Edge on Windows and Chromium elsewhere. If Chromium is missing, run `npx playwright install chromium`. To use Chromium on Windows, set `PW_CHANNEL=chromium` before running the tests.
 
-## Tests
+## How it works
 
-After building, run `npm test`. Playwright starts an isolated preview on port 4199, uses Edge on Windows and Chromium elsewhere, and writes screenshots to `test-results/`. Install Chromium with `npx playwright install chromium` if needed. Set `PW_CHANNEL=chromium` to select it on Windows.
-
-Tests cover deterministic snapshot restoration, presets, brushes, rule edits, playback, local persistence, PNG export, and responsive layouts.
+- [Simulation engine](src/simulation.ts) — TypeScript updates the world at 32 ticks per simulated second. A spatial grid limits each particle's search to nearby cells. Each pair is evaluated once, with a separate force for each direction.
+- [Renderer](src/viewport.ts) — Canvas 2D draws the species, motion trails, and zoomed view.
+- [Interface](src/main.tsx) — React connects playback, pointer input, and saved worlds to the engine. The [control panels](src/controls.tsx) handle rule and species edits.
 
 ## License
 
-Released under the MIT License. See [LICENSE](LICENSE).
+[MIT](LICENSE) © 2026 KausLol
 
