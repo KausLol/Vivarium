@@ -1,6 +1,19 @@
-# Vivarium
+# [Vivarium](https://vivarium-mu.vercel.app)
 
-An artificial life simulator built with React, TypeScript, Vite and Canvas 2D. Open the site to start a six-species colony with 3,600 particles. All computation runs on the device. The app uses no authentication, external APIs or remote fonts.
+[![React](https://ziadoua.github.io/m3-Markdown-Badges/badges/React/react2.svg)](https://react.dev/)
+[![TypeScript](https://ziadoua.github.io/m3-Markdown-Badges/badges/TypeScript/typescript2.svg)](https://www.typescriptlang.org/)
+[![Vite](https://ziadoua.github.io/m3-Markdown-Badges/badges/ViteJS/vitejs2.svg)](https://vite.dev/)
+[![MIT License](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceMIT/licencemit2.svg)](LICENSE)
+
+<p align="center">
+  <a href="https://vivarium-mu.vercel.app">
+    <img src="demo.gif" alt="Vivarium simulation preview. Click to launch the live demo." width="900">
+  </a>
+</p>
+
+An artificial life simulator built with React, TypeScript, Vite and Canvas 2D. Start a six-species colony with 3,600 particles. All computation runs on the device. The app uses no authentication, external APIs or remote fonts.
+
+<a href="https://vivarium-mu.vercel.app"><strong>Launch Vivarium</strong></a></p>
 
 ## Run locally
 
@@ -31,4 +44,8 @@ npm run preview
 After building, run `npm test`. Playwright starts an isolated preview on port 4199, uses Edge on Windows and Chromium elsewhere, and writes screenshots to `test-results/`. Install Chromium with `npx playwright install chromium` if needed. Set `PW_CHANNEL=chromium` to select it on Windows.
 
 Tests cover deterministic snapshot restoration, presets, brushes, rule edits, playback, local persistence, PNG export, and responsive layouts.
+
+## License
+
+Released under the MIT License. See [LICENSE](LICENSE).
 
