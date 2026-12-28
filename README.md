@@ -5,12 +5,12 @@
 [![Vite](https://ziadoua.github.io/m3-Markdown-Badges/badges/ViteJS/vitejs2.svg)](https://vite.dev/)
 [![MIT License](https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceMIT/licencemit2.svg)](LICENSE)
 
-**[Launch Vivarium](https://www.vivarium.kauslol.workers.dev)** · [Try an experiment](#try-an-experiment) · [Run locally](#run-locally)
+**[Launch Vivarium](https://vivarium.kauslol.workers.dev)** · [Try an experiment](#try-an-experiment) · [Run locally](#run-locally)
 
 Vivarium is a browser-based artificial life simulator. Give each species a few rules for attraction and repulsion, then watch thousands of particles form colonies, swirls, and moving chains. The patterns emerge from local interactions.
 
 <p align="center">
-  <a href="https://www.vivarium.kauslol.workers.dev">
+  <a href="https://vivarium.kauslol.workers.dev">
     <img src="demo.gif" alt="Colored particles gathering into moving colonies in Vivarium" width="900">
   </a>
 </p>
