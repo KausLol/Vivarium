@@ -11,6 +11,7 @@ import {
   Magnet,
   MoveDiagonal2,
   SprayCan,
+  Droplet,
   Eraser,
   Minus,
   Plus,
@@ -21,6 +22,8 @@ import {
   Shuffle,
   Grid3X3,
   Dna,
+  Activity,
+  Waves,
   SlidersHorizontal,
   Trash2,
   ArrowUpRight,
@@ -41,7 +44,18 @@ import {
   type Snapshot,
 } from './simulation'
 import { Viewport } from './viewport'
-import { Dialog, Display, Guide, Matrix, Morphology, Glyph, Slider } from './controls'
+import {
+  Dialog,
+  Display,
+  Ecology,
+  FluidField,
+  Guide,
+  Matrix,
+  Morphology,
+  PopulationGraph,
+  Glyph,
+  Slider,
+} from './controls'
 
 const tools = [
   ['Move', Hand, 'Pan when zoomed in'],
@@ -49,6 +63,7 @@ const tools = [
   ['Repel', MoveDiagonal2, 'Push particles away'],
   ['Swirl', LoaderPinwheel, 'Stir particles'],
   ['Seed', SprayCan, 'Add particles'],
+  ['Feed', Droplet, 'Paint nutrient food'],
   ['Erase', Eraser, 'Remove particles'],
 ] as const
 const dialogs = {
@@ -57,8 +72,24 @@ const dialogs = {
   save: 'Save world',
   matrix: 'Interaction matrix',
   morphology: 'Species forms',
+  ecology: 'Ecology & life',
+  field: 'Fluid field',
   display: 'Display settings',
 }
+type EcoStats = {
+  history: number[][]
+  counts: number[]
+  births: number
+  deaths: number
+  feeds: number
+}
+const readEco = (w: World): EcoStats => ({
+  history: w.history.map((h) => [...h]),
+  counts: Array.from(w.speciesCounts),
+  births: w.births,
+  deaths: w.deaths,
+  feeds: w.feeds,
+})
 const formatTime = (seconds: number) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds) % 60]
     .map((t) => String(t).padStart(2, '0'))
@@ -89,10 +120,13 @@ function App() {
   const [error, setError] = useState('')
   const [deleting, confirmDelete] = useState('')
   const [stats, setStats] = useState({ fps: 0, time: 0 })
+  const [eco, setEco] = useState<EcoStats>(() => readEco(world))
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<Viewport | null>(null)
   const drag = useRef<{ x: number; y: number; pan: boolean; id: number } | null>(null)
   const timer = useRef(0)
+  const countRef = useRef(c.count)
+  countRef.current = c.count
   const playback = useRef({ paused, speed })
   playback.current = { paused: paused || modal === 'save' || modal === 'library', speed }
   const currentName = names[c.preset] ?? 'Random'
@@ -126,6 +160,11 @@ function App() {
       frames++
       if (now - start > 500) {
         setStats({ fps: Math.round((1000 * frames) / (now - start)), time: world.ticks / RATE })
+        setEco(readEco(world))
+        if (world.config.count !== countRef.current) {
+          countRef.current = world.config.count
+          setConfig({ ...world.config })
+        }
         start = now
         frames = 0
       }
@@ -160,7 +199,9 @@ function App() {
   }
   function update(patch: Partial<Config>) {
     world.setConfig({ ...world.config, ...patch })
+    countRef.current = world.config.count
     setConfig(world.config)
+    setEco(readEco(world))
     view.current!.dirty = true
   }
   function speciesChange(species: number) {
@@ -182,6 +223,9 @@ function App() {
       scale(1)
     }
     world.restart()
+    countRef.current = world.config.count
+    setConfig(world.config)
+    setEco(readEco(world))
     view.current!.dirty = true
     setStats((s) => ({ ...s, time: 0 }))
   }
@@ -191,13 +235,20 @@ function App() {
     if (!d || d.id !== e.pointerId) return
     const pos = v.position(e.clientX, e.clientY)
     if (d.pan) v.pan(e.clientX - d.x, e.clientY - d.y)
-    else if (tool === 'Seed' || tool === 'Erase') {
+    else if (tool === 'Seed' || tool === 'Erase' || tool === 'Feed') {
       if (tool === 'Seed' && world.config.count === MAX) {
         notify('Particle limit reached')
         return
       }
+      if (tool === 'Feed' && !world.config.field) {
+        world.setConfig({ ...world.config, field: true })
+        setConfig(world.config)
+        notify('Fluid field enabled')
+      }
       world.brush(tool, pos.x, pos.y, seedType)
+      countRef.current = world.config.count
       setConfig(world.config)
+      setEco(readEco(world))
       v.dirty = true
     } else {
       world.pointer = { ...pos, tool }
@@ -232,7 +283,9 @@ function App() {
   }
   function load(entry: Saved) {
     world.restore(entry.data)
+    countRef.current = world.config.count
     setConfig(world.config)
+    setEco(readEco(world))
     scale(1)
     pause(false)
     setStats((s) => ({ ...s, time: world.ticks / RATE }))
@@ -254,6 +307,19 @@ function App() {
         </div>
         <span className="tagline">Artificial Life Simulator</span>
         <nav>
+          <a
+            className="nav-link"
+            href="https://github.com/KausLol/Vivarium"
+            target="_blank"
+            rel="noopener"
+            aria-label="GitHub"
+            title="View on GitHub"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.45-1.15-1.11-1.46-1.11-1.46-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z" />
+            </svg>
+            <span>GitHub</span>
+          </a>
           <button className="guide" onClick={() => show('guide')} aria-label="Field guide">
             <BookOpen />
             <span>Field guide</span>
@@ -367,6 +433,33 @@ function App() {
               </div>
             )}
           </div>
+          <button
+            type="button"
+            className="eco-bar"
+            onClick={() => show('ecology')}
+            aria-label="Open ecology settings"
+          >
+            <span className="eco-bar-label">
+              <i className={c.ecology ? '' : 'off'} />
+              {c.ecology ? 'Ecology' : 'Classic'}
+            </span>
+            <PopulationGraph
+              history={eco.history}
+              palette={c.palette}
+              species={c.species}
+              compact
+            />
+            <span className="eco-bar-stats">
+              {c.ecology ? (
+                <>
+                  <span>+{eco.births}</span>
+                  <span>−{eco.deaths}</span>
+                </>
+              ) : (
+                <span>Static</span>
+              )}
+            </span>
+          </button>
           <div className="playback">
             <div className="transport">
               <button
@@ -383,6 +476,9 @@ function App() {
                 onClick={() => {
                   pause(true)
                   world.step()
+                  countRef.current = world.config.count
+                  setConfig({ ...world.config })
+                  setEco(readEco(world))
                   view.current!.dirty = true
                   setStats({ ...stats, time: world.ticks / RATE })
                 }}
@@ -460,16 +556,42 @@ function App() {
               onChange={(trails) => update({ trails })}
             />
           </div>
-          <button className="row" onClick={() => show('matrix')}>
-            <Grid3X3 />
-            Interaction matrix
-            <ArrowUpRight />
-          </button>
-          <button className="row" onClick={() => show('morphology')}>
-            <Dna />
-            Species forms
-            <ArrowUpRight />
-          </button>
+          <div className="panel-grid">
+            <button
+              aria-label="Interaction matrix"
+              title="Interaction matrix"
+              onClick={() => show('matrix')}
+            >
+              <Grid3X3 />
+              <span>Matrix</span>
+            </button>
+            <button
+              aria-label="Species forms"
+              title="Species forms"
+              onClick={() => show('morphology')}
+            >
+              <Dna />
+              <span>Forms</span>
+            </button>
+            <button
+              aria-label="Ecology & life"
+              title="Ecology & life"
+              onClick={() => show('ecology')}
+            >
+              <Activity />
+              <span>Ecology</span>
+              <i className={c.ecology ? 'state-dot' : 'state-dot off'} aria-hidden="true" />
+            </button>
+            <button
+              aria-label="Fluid field"
+              title="Fluid field"
+              onClick={() => show('field')}
+            >
+              <Waves />
+              <span>Fluid</span>
+              <i className={c.field ? 'state-dot' : 'state-dot off'} aria-hidden="true" />
+            </button>
+          </div>
           <button className="row" onClick={() => show('display')}>
             <SlidersHorizontal />
             Display settings
@@ -481,6 +603,33 @@ function App() {
         <Dialog title={dialogs[modal]} close={() => show(null)}>
           {modal === 'matrix' && <Matrix c={c} update={update} />}
           {modal === 'morphology' && <Morphology c={c} update={update} />}
+          {modal === 'ecology' && (
+            <Ecology
+              c={c}
+              update={update}
+              world={world}
+              history={eco.history}
+              counts={eco.counts}
+              births={eco.births}
+              deaths={eco.deaths}
+              feeds={eco.feeds}
+              onBoost={() => {
+                view.current!.dirty = true
+                notify('Bloom wave triggered')
+              }}
+            />
+          )}
+          {modal === 'field' && (
+            <FluidField
+              c={c}
+              update={update}
+              world={world}
+              onAction={(msg) => {
+                view.current!.dirty = true
+                notify(msg)
+              }}
+            />
+          )}
           {modal === 'display' && <Display c={c} update={update} />}
           {modal === 'guide' && <Guide />}
           {modal === 'save' && (

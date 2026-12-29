@@ -130,8 +130,33 @@ nav {
   margin-left: auto;
   gap: 12px;
 }
-.guide {
+.guide,
+.nav-link {
   border-color: transparent;
+}
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  color: inherit;
+  text-decoration: none;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.nav-link svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.nav-link:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
 }
 main {
   display: grid;
@@ -147,6 +172,7 @@ aside {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .lab.expanded {
   position: fixed;
@@ -161,6 +187,7 @@ body:has(dialog[open]) {
 .stage {
   position: relative;
   flex: 1;
+  min-height: 0;
   background: #090a0c;
   color: white;
   --inset: 18px;
@@ -326,25 +353,26 @@ h2 {
 }
 .presets,
 .parameters {
-  padding: var(--pad) clamp(16px, 1.55vw, 28px);
+  padding: clamp(14px, 2vh, 22px) clamp(16px, 1.55vw, 28px);
 }
 .choices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-top: calc(var(--pad) * 0.8);
+  margin-top: calc(var(--pad) * 0.7);
 }
 .choices button {
   flex-direction: column;
-  padding: 0;
-  gap: 7px;
-  height: clamp(64px, 9.4vh, 111px);
+  padding: 8px 4px;
+  gap: 6px;
+  height: clamp(66px, 8.6vh, 90px);
   border-width: 1.5px;
-  font-size: clamp(13px, 0.98vw, 16px);
+  font-size: clamp(12.5px, 0.94vw, 15px);
+  line-height: 1.05;
 }
 button .glyph {
-  width: clamp(30px, 4.2vh, 50px);
-  height: clamp(30px, 4.2vh, 50px);
+  width: clamp(24px, 3.1vh, 36px);
+  height: clamp(24px, 3.1vh, 36px);
   stroke-width: 2;
 }
 .parameters {
@@ -424,13 +452,41 @@ input[type='range']::-moz-range-thumb {
   border: 1px solid var(--ink);
   border-radius: 0;
 }
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: clamp(12px, 1.8vh, 20px) clamp(16px, 1.55vw, 28px);
+}
+.panel-grid button {
+  justify-content: flex-start;
+  padding: 0 12px;
+  height: clamp(40px, 4.8vh, 46px);
+  border-width: 1.5px;
+  gap: 9px;
+  font-size: clamp(13px, 0.96vw, 15px);
+}
+.panel-grid button svg {
+  width: 17px;
+  height: 17px;
+}
+.state-dot {
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: #1ca656;
+}
+.state-dot.off {
+  background: #b6b6ae;
+}
 .row {
   border-width: 2px 0 0;
   justify-content: start;
   gap: 12px;
   padding: 0 clamp(16px, 1.55vw, 28px);
-  height: clamp(48px, 6.6vh, 74px);
-  font-size: clamp(15px, 1.1vw, 18px);
+  height: clamp(44px, 5.6vh, 56px);
+  font-size: clamp(14px, 1.02vw, 16px);
 }
 .row svg:last-child {
   margin-left: auto;
@@ -472,6 +528,25 @@ dialog::backdrop {
 .dialog-body > * + *,
 form > * + * {
   margin-top: 16px;
+}
+.guide-license {
+  margin-top: 20px;
+  text-align: right;
+  font: 500 11px var(--mono);
+  color: #5c5c57;
+  letter-spacing: -0.01em;
+}
+.guide-license a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.guide-license a:hover {
+  color: var(--ink);
+}
+.guide-license a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 h3 {
   font-size: 16px;
@@ -630,6 +705,92 @@ button .form-icon {
   height: 38px;
   font-size: 13px;
 }
+.eco-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 38px;
+  padding: 0 18px;
+  border-width: 2px 0 0;
+  background: var(--paper);
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.eco-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.eco-bar-label i {
+  width: 7px;
+  height: 7px;
+  background: #1ca656;
+}
+.eco-bar-label i.off {
+  background: #888;
+}
+.pop-graph {
+  display: block;
+  width: 100%;
+  height: 112px;
+  background: #efefe7;
+  border: 1px solid #c6c6bd;
+}
+.pop-graph.compact {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  background: transparent;
+  border: 0;
+}
+.eco-bar-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  color: #3a3a37;
+}
+.eco-chart-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.eco-metrics {
+  display: flex;
+  justify-content: space-between;
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  color: #3a3a37;
+}
+.eco-metrics b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.eco-legend {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.eco-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border: 1px solid #c6c6bd;
+  font: 500 11px var(--mono);
+}
+.eco-legend i {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border: 1px solid #0003;
+}
+.eco-legend small {
+  margin-left: auto;
+}
 .check {
   gap: 8px;
   cursor: pointer;
@@ -640,7 +801,8 @@ button .form-icon {
   margin: 0;
 }
 @media (hover: hover) {
-  button:enabled:hover {
+  button:enabled:hover,
+  .nav-link:hover {
     background: #e4e4dc;
   }
   button.solid:hover,
@@ -670,29 +832,53 @@ button .form-icon {
 }
 @media (max-height: 825px) and (min-width: 901px) {
   :root {
-    --gap: 16px;
-    --pad: 15px;
-    --header: 68px;
+    --gap: 14px;
+    --pad: 12px;
+    --header: 64px;
   }
   .presets,
   .parameters {
-    padding: 13px clamp(16px, 1.55vw, 28px);
+    padding: 12px clamp(16px, 1.55vw, 28px);
   }
-  .parameters {
+  .choices {
+    margin-top: 9px;
     gap: 6px;
   }
+  .parameters {
+    gap: 5px;
+  }
   .track {
-    margin-top: 4px;
+    margin-top: 3px;
   }
   .playback {
-    padding: 12px 14px;
+    padding: 10px 14px;
+  }
+  .eco-bar {
+    height: 32px;
+    padding: 0 14px;
   }
   .choices button {
-    height: clamp(54px, 8vh, 66px);
+    height: clamp(58px, 8vh, 66px);
+    padding: 6px 4px;
     gap: 4px;
+    font-size: 12.5px;
+  }
+  button .glyph {
+    width: 24px;
+    height: 24px;
+  }
+  .panel-grid {
+    padding: 10px clamp(16px, 1.55vw, 28px);
+    gap: 6px;
+  }
+  .panel-grid button {
+    height: 38px;
+    padding: 0 10px;
+    font-size: 13px;
   }
   .row {
-    height: 42px;
+    height: 40px;
+    font-size: 13.5px;
   }
   main {
     min-height: 610px;
@@ -750,7 +936,8 @@ button .form-icon {
   nav {
     gap: 8px;
   }
-  nav button {
+  nav button,
+  nav .nav-link {
     padding: 0 10px;
   }
 }
@@ -773,7 +960,8 @@ button .form-icon {
   nav span {
     display: none;
   }
-  nav button {
+  nav button,
+  nav .nav-link {
     width: 35px;
     height: 35px;
     padding: 0;
@@ -819,6 +1007,18 @@ button .form-icon {
     gap: 6px;
     padding: 9px 7px;
   }
+  .eco-bar {
+    height: 32px;
+    padding: 0 8px;
+    gap: 8px;
+    font-size: 10px;
+  }
+  .eco-bar-stats {
+    gap: 6px;
+  }
+  .eco-legend {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .playback button {
     height: 34px;
   }
@@ -860,11 +1060,23 @@ button .form-icon {
   }
 }
 @media (max-width: 370px) {
+  nav button,
+  nav .nav-link {
+    width: 31px;
+    height: 31px;
+  }
+  nav {
+    gap: 4px;
+  }
   .stage {
     --inset: 5px;
   }
   .hud button {
-    width: 28px;
+    width: 25px;
+  }
+  .zoom button:nth-child(2) {
+    width: 32px;
+    font-size: 9.5px;
   }
   .speeds button {
     width: 28px;

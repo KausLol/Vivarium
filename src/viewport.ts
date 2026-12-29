@@ -1,12 +1,12 @@
-import { World, palettes, type Form } from './simulation'
+import { World, palettes, FIELD_W, FIELD_H, MAX, type Form } from './simulation'
 
-const black = '#090a0c'
-const SPRITE_SIZE = 96
+const SPRITE_SIZE = 64
 const SPRITE_HALF = SPRITE_SIZE / 2
-const SPRITE_RADIUS = 30
-const AURA_SIZE = 64
-const AURA_HALF = AURA_SIZE / 2
+const SPRITE_RADIUS = 20
 const TAU = Math.PI * 2
+const JITTER = Float32Array.from({ length: MAX }, (_, i) => 0.76 + ((i * 37) % 101) * 0.0046)
+const ANGLES = Float32Array.from({ length: MAX }, (_, i) => i * 2.39996)
+const DIRS = Int8Array.from({ length: MAX }, (_, i) => (i & 1 ? 1 : -1))
 
 function parseHex(hex: string): [number, number, number] {
   const h = hex.replace('#', '')
@@ -39,20 +39,6 @@ function traceSmoothLoop(ctx: CanvasRenderingContext2D, pts: [number, number][])
   ctx.closePath()
 }
 
-function makeAuraSprite(rgb: [number, number, number]): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = c.height = AURA_SIZE
-  const ctx = c.getContext('2d')!
-  const g = ctx.createRadialGradient(AURA_HALF, AURA_HALF, 0, AURA_HALF, AURA_HALF, AURA_HALF)
-  g.addColorStop(0, rgba(rgb, 0.72))
-  g.addColorStop(0.38, rgba(rgb, 0.34))
-  g.addColorStop(0.72, rgba(rgb, 0.1))
-  g.addColorStop(1, rgba(rgb, 0))
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, AURA_SIZE, AURA_SIZE)
-  return c
-}
-
 function makeBodySprite(
   rgb: [number, number, number],
   form: Form,
@@ -75,10 +61,6 @@ function makeBodySprite(
 
   const drawNucleus = (nx: number, ny: number, nr: number) => {
     if (!nuclei) return
-    ctx.beginPath()
-    ctx.arc(nx, ny, nr * 1.35, 0, TAU)
-    ctx.fillStyle = rgba(rgb, 0.35)
-    ctx.fill()
     ctx.beginPath()
     ctx.arc(nx, ny, nr, 0, TAU)
     ctx.fillStyle = bright(rgb, 0.72, 0.95)
@@ -240,7 +222,6 @@ function makeBodySprite(
 
 type SpeciesCache = {
   key: string
-  aura: HTMLCanvasElement
   bodies: HTMLCanvasElement[]
 }
 
@@ -253,10 +234,21 @@ export class Viewport {
   top = 0
   dirty = true
   private cache: SpeciesCache[] = []
+  private bgCanvas: HTMLCanvasElement
+  private fieldCanvas: HTMLCanvasElement
+  private fieldCtx: CanvasRenderingContext2D
+  private fieldImg: ImageData
+  private dyingIdx = new Int32Array(MAX)
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.canvas = canvas
     this.ctx = canvas.getContext('2d', { alpha: false })!
     this.world = world
+    this.bgCanvas = document.createElement('canvas')
+    this.fieldCanvas = document.createElement('canvas')
+    this.fieldCanvas.width = FIELD_W
+    this.fieldCanvas.height = FIELD_H
+    this.fieldCtx = this.fieldCanvas.getContext('2d')!
+    this.fieldImg = this.fieldCtx.createImageData(FIELD_W, FIELD_H)
     this.resize()
   }
   private ensureSprites() {
@@ -270,7 +262,7 @@ export class Viewport {
       const rgb = parseHex(color)
       const variants = form === 'amoeba' ? 4 : 1
       const bodies = Array.from({ length: variants }, (_, v) => makeBodySprite(rgb, form, !!nuclei, v))
-      this.cache[t] = { key, aura: makeAuraSprite(rgb), bodies }
+      this.cache[t] = { key, bodies }
     }
   }
   resize() {
@@ -279,6 +271,17 @@ export class Viewport {
     c.width = Math.round(c.clientWidth * dpr)
     c.height = Math.round(c.clientHeight * dpr)
     if (!c.width || !c.height) return
+    this.bgCanvas.width = c.width
+    this.bgCanvas.height = c.height
+    const bctx = this.bgCanvas.getContext('2d', { alpha: false })!
+    const cx = c.width * 0.5,
+      cy = c.height * 0.5
+    const grad = bctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(cx, cy))
+    grad.addColorStop(0, '#0d141b')
+    grad.addColorStop(0.6, '#090b0f')
+    grad.addColorStop(1, '#050608')
+    bctx.fillStyle = grad
+    bctx.fillRect(0, 0, c.width, c.height)
     w.resize(c.width / c.height)
     this.pan(0, 0)
     this.draw()
@@ -314,14 +317,62 @@ export class Viewport {
     const { width, height } = canvas
     if (!width || !height) return
     const scale = (width / w.width) * z
-    const { count, size, trails, grid, speciesForms, speciesSizes, membrane = 0 } = w.config
+    const {
+      count,
+      size,
+      trails,
+      grid,
+      speciesForms,
+      speciesSizes,
+      ecology,
+      palette,
+      field,
+      fieldOpacity = 56,
+    } = w.config
+    const colors = palettes[palette]
     this.ensureSprites()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = black
-    ctx.globalAlpha = this.dirty ? 1 : Math.exp(-trails * 0.038)
-    ctx.fillRect(0, 0, width, height)
+    // Pre-rendered radial backdrop copy is much faster than rasterizing a gradient every frame.
+    ctx.globalAlpha = this.dirty ? 1 : Math.exp(-trails * 0.044)
+    ctx.drawImage(this.bgCanvas.width ? this.bgCanvas : canvas, 0, 0)
     ctx.globalAlpha = 1
     this.dirty = false
+
+    // Pass 0: Smooth diffusing nutrient & pheromone fluid backdrop.
+    if (field && fieldOpacity > 0) {
+      const data = this.fieldImg.data
+      const { nutrient, pheroR, pheroG, pheroB } = w
+      const total = FIELD_W * FIELD_H
+      for (let i = 0; i < total; i++) {
+        const n = nutrient[i]
+        const pr = pheroR[i],
+          pg = pheroG[i],
+          pb = pheroB[i]
+        const lum = Math.min(1, n * 1.15 + (pr + pg + pb) * 0.65)
+        const off = i << 2
+        if (lum < 0.008) {
+          data[off + 3] = 0
+          continue
+        }
+        const rr = Math.min(255, Math.round(n * 135 + pr * 235))
+        const gg = Math.min(255, Math.round(n * 228 + pg * 235))
+        const bb = Math.min(255, Math.round(n * 204 + pb * 245))
+        data[off] = rr
+        data[off + 1] = gg
+        data[off + 2] = bb
+        data[off + 3] = Math.min(255, Math.round(lum * 205))
+      }
+      this.fieldCtx.putImageData(this.fieldImg, 0, 0)
+      const sx = (this.left / w.width) * FIELD_W
+      const sy = (this.top / w.height) * FIELD_H
+      const sw = FIELD_W / z
+      const sh = FIELD_H / z
+      ctx.globalAlpha = (fieldOpacity / 100) * 0.85
+      ctx.imageSmoothingEnabled = true
+      ctx.drawImage(this.fieldCanvas, sx, sy, sw, sh, 0, 0, width, height)
+      ctx.globalAlpha = 1
+    }
+
     if (grid) {
       ctx.fillStyle = '#363638'
       const step = scale * 40
@@ -331,47 +382,51 @@ export class Viewport {
     }
     const baseRadius = ((2.7 * size) / 100) * scale
     const padRatio = SPRITE_HALF / SPRITE_RADIUS
-
-    // Pass 1: Soft translucent cytoplasmic membrane halo so clustered cells visually merge.
-    if (membrane > 0) {
-      ctx.globalAlpha = (membrane / 100) * 0.34
-      const auraFactor = 2.1 + (membrane / 100) * 1.15
-      for (let i = 0; i < count; i++) {
-        const t = w.type[i]
-        const x = (w.x[i] - this.left) * scale
-        const y = (w.y[i] - this.top) * scale
-        const spSize = speciesSizes?.[t] ?? 1
-        const r = Math.max(0.85, baseRadius * spSize * (0.76 + ((i * 37) % 101) * 0.0046))
-        const ar = r * auraFactor
-        if (x < -ar || y < -ar || x > width + ar || y > height + ar) continue
-        ctx.drawImage(this.cache[t].aura, x - ar, y - ar, ar * 2, ar * 2)
-      }
-      ctx.globalAlpha = 1
-    }
-
-    // Pass 2: Distinct cellular / organic morphology bodies.
-    let transformed = false
+    const invSpriteR = 1 / SPRITE_RADIUS
     const ticks = w.ticks
-    for (let i = 0; i < count; i++) {
+    const left = this.left,
+      top = this.top
+
+    // Pass 1: Distinct cellular / organic morphology bodies (batch healthy cells at alpha=1).
+    let transformed = false
+    let dyingCount = 0
+    const drawOne = (i: number, alpha: number) => {
       const t = w.type[i]
-      const x = (w.x[i] - this.left) * scale
-      const y = (w.y[i] - this.top) * scale
+      const x = (w.x[i] - left) * scale
+      const y = (w.y[i] - top) * scale
       const spSize = speciesSizes?.[t] ?? 1
-      const r = Math.max(0.85, baseRadius * spSize * (0.76 + ((i * 37) % 101) * 0.0046))
+      const gSize = ecology ? w.geneSize[i] : 1
+      const en = ecology ? w.energy[i] : 0.72
+      const bVal = w.birth[i]
+      let lifeScale = 1
+      if (ecology) {
+        if (en < 0.3) {
+          lifeScale = 0.62 + Math.max(0, en / 0.3) * 0.38
+        } else if (en > 0.86) {
+          lifeScale = 1 + (en - 0.86) * 0.42
+          if (en > 0.98) lifeScale += Math.sin(ticks * 0.24 + i * 1.1) * 0.055
+        }
+      }
+      if (bVal > 0) lifeScale *= 1 - bVal * 0.34
+      const r = Math.max(0.85, baseRadius * spSize * gSize * lifeScale * JITTER[i])
       const cull = r * 2
-      if (x < -cull || y < -cull || x > width + cull || y > height + cull) continue
+      if (x < -cull || y < -cull || x > width + cull || y > height + cull) return
 
       const form: Form = speciesForms?.[t] ?? 'orb'
       const bodies = this.cache[t].bodies
 
+      if (alpha < 1) ctx.globalAlpha = alpha
       if (form === 'capsule' || form === 'flagellate') {
         const vx = w.vx[i],
           vy = w.vy[i],
           sq = vx * vx + vy * vy
-        const angle = sq > 0.004 ? Math.atan2(vy, vx) : i * 2.39996
         const speed = sq > 0.004 ? Math.sqrt(sq) : 0
-        const stretch = 1 + Math.min(0.28, speed * 0.06)
-        const k = r / SPRITE_RADIUS
+        let angle = sq > 0.004 ? Math.atan2(vy, vx) : ANGLES[i]
+        if (form === 'flagellate' && r >= 3) {
+          angle += Math.sin(ticks * 0.24 + i * 1.9) * Math.min(0.16, 0.045 + speed * 0.028)
+        }
+        const stretch = 1 + Math.min(0.26, speed * 0.055)
+        const k = r * invSpriteR
         const cos = Math.cos(angle),
           sin = Math.sin(angle)
         const sx = k * stretch,
@@ -380,11 +435,16 @@ export class Viewport {
         ctx.drawImage(bodies[0], -SPRITE_HALF, -SPRITE_HALF)
         transformed = true
       } else if (form === 'amoeba' || form === 'spore' || form === 'diatom') {
-        const dir = i & 1 ? 1 : -1
-        const angle = i * 2.39996 + ticks * (form === 'amoeba' ? 0.014 : 0.006) * dir
+        const angle = ANGLES[i] + ticks * (form === 'amoeba' ? 0.014 : 0.006) * DIRS[i]
         const squish =
-          form === 'amoeba' ? 1 + 0.075 * Math.sin(ticks * 0.09 + i * 0.7) : 1
-        const k = r / SPRITE_RADIUS
+          r >= 4.2
+            ? form === 'amoeba'
+              ? 1 + (0.06 + (en > 0.8 ? 0.03 : 0)) * Math.sin(ticks * 0.095 + i * 0.7)
+              : form === 'spore'
+                ? 1 + 0.045 * Math.sin(ticks * 0.08 + i * 0.9)
+                : 1
+            : 1
+        const k = r * invSpriteR
         const cos = Math.cos(angle),
           sin = Math.sin(angle)
         const sx = k * squish,
@@ -402,6 +462,53 @@ export class Viewport {
         ctx.drawImage(bodies[0], x - half, y - half, half * 2, half * 2)
       }
     }
+
+    for (let i = 0; i < count; i++) {
+      if (ecology && w.energy[i] < 0.3) {
+        this.dyingIdx[dyingCount++] = i
+        continue
+      }
+      drawOne(i, 1)
+    }
+    if (dyingCount > 0) {
+      for (let k = 0; k < dyingCount; k++) {
+        const i = this.dyingIdx[k]
+        const frac = Math.max(0, w.energy[i] / 0.3)
+        drawOne(i, 0.25 + frac * 0.75)
+      }
+      ctx.globalAlpha = 1
+    }
     if (transformed) ctx.setTransform(1, 0, 0, 1, 0, 0)
+
+    // Pass 3: Soft mitosis blooms & feeding sparks.
+    const pulses = w.pulses
+    if (pulses.length) {
+      for (let i = 0; i < pulses.length; i++) {
+        const p = pulses[i]
+        const px = (p.x - left) * scale
+        const py = (p.y - top) * scale
+        const frac = p.age / p.maxAge
+        const inv = 1 - frac
+        if (p.kind === 0) {
+          const rad = (5 + frac * 22) * scale
+          if (px < -rad || py < -rad || px > width + rad || py > height + rad) continue
+          ctx.strokeStyle = colors[p.type]
+          ctx.lineWidth = Math.max(1, 2 * inv * scale)
+          ctx.globalAlpha = inv * inv * 0.56
+          ctx.beginPath()
+          ctx.arc(px, py, rad, 0, Math.PI * 2)
+          ctx.stroke()
+        } else {
+          const rad = (2.2 + frac * 10) * scale
+          if (px < -rad || py < -rad || px > width + rad || py > height + rad) continue
+          ctx.fillStyle = colors[p.type]
+          ctx.globalAlpha = inv * 0.44
+          ctx.beginPath()
+          ctx.arc(px, py, rad, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      ctx.globalAlpha = 1
+    }
   }
 }

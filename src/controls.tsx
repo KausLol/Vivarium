@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { X, Shuffle } from 'lucide-react'
+import { X, Shuffle, Sparkles, Droplets } from 'lucide-react'
 import {
   type Config,
   type Form,
   type Palette,
+  type World,
   forms,
   formLabels,
   morphology,
   uniformMorphology,
+  ecologyPreset,
+  fieldPreset,
+  HISTORY_LEN,
   palettes,
   names,
   rules,
@@ -34,45 +38,56 @@ export function Glyph({ index: p }: { index: number }) {
           [-7, 12],
           [-14, 2],
         ].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={i === 0 ? 5 : 4.4} fill="currentColor" stroke="none" />
+          <circle key={i} cx={x} cy={y} r={i === 0 ? 5 : 4.2} fill="currentColor" stroke="none" />
         ))}
       {p === 1 &&
-        sequence(10).map((i) => (
-          <path key={i} transform={'rotate(' + i * 36 + ')'} d="M2 -3Q18 -11 5 -19" strokeWidth="2.25" />
+        sequence(8).map((i) => (
+          <ellipse key={i} cx="0" cy="-9.5" rx="4" ry="8.5" transform={'rotate(' + i * 45 + ')'} />
         ))}
       {p === 2 &&
-        sequence(16).map((i) => (
-          <rect
+        [
+          [-12, -5, 22],
+          [-2, -11, 12],
+          [7, -4, -18],
+          [-8, 8, -10],
+          [3, 9, 14],
+          [11, 6, 30],
+        ].map(([x, y, rot], i) => (
+          <path
             key={i}
-            x={(i % 4) * 9 - 15.8}
-            y={Math.floor(i / 4) * 9 - 15.8}
-            width="4.7"
-            height="4.7"
+            transform={`translate(${x} ${y}) rotate(${rot})`}
+            d="M4.5,0 C4.5,2.6 0.8,2.8 -4.5,0 C0.8,-2.8 4.5,-2.6 4.5,0 Z"
             fill="currentColor"
             stroke="none"
           />
         ))}
       {p === 3 &&
-        sequence(4).map((i) => (
+        sequence(9).map((i) => (
+          <path key={i} transform={'rotate(' + i * 40 + ')'} d="M2 -3Q16 -10 5 -17" strokeWidth="2.1" />
+        ))}
+      {p === 4 &&
+        [-9, 0, 9].map((y, i) => (
           <path
             key={i}
-            transform={'translate(0 ' + (i * 7 - 10.5) + ')'}
-            d="M-19 0Q-10 -9 0 0T19 0"
-            strokeWidth="2.5"
+            d={`M-16 ${y} C-9 ${y - 6}, -2 ${y + 6}, 5 ${y - 2} C10 ${y - 7}, 13 ${y + 1}, 16 ${y - 1}`}
+            strokeWidth="2.4"
+            strokeLinecap="round"
           />
         ))}
-      {p === 4 && (
+      {p === 5 && (
         <>
-          {sequence(3).map((i) => (
-            <ellipse key={i} rx="20" ry="7.2" transform={'rotate(' + i * 60 + ')'} />
-          ))}
-          <circle r="2" fill="currentColor" />
+          <path
+            d="M-15 -7 C-7 -15, 0 15, 8 7 C11 4, 13 -2, 15 -7"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-15 7 C-7 15, 0 -15, 8 -7 C11 -4, 13 2, 15 7"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+          />
         </>
       )}
-      {p === 5 &&
-        sequence(8).map((i) => (
-          <ellipse key={i} cx="0" cy="-10" rx="4.25" ry="9.5" transform={'rotate(' + i * 45 + ')'} />
-        ))}
     </svg>
   )
 }
@@ -404,6 +419,274 @@ export function Morphology({ c, update }: SettingsProps) {
   )
 }
 
+const readableColor = (color: string) => {
+  const h = color.replace('#', '')
+  if (h.length === 3) {
+    const v = parseInt(h[0], 16)
+    return v >= 13 ? '#2a2a28' : color
+  }
+  const r = parseInt(h.slice(0, 2), 16)
+  const g = parseInt(h.slice(2, 4), 16)
+  const b = parseInt(h.slice(4, 6), 16)
+  return r * 0.299 + g * 0.587 + b * 0.114 > 218 ? '#2a2a28' : color
+}
+
+export function PopulationGraph({
+  history,
+  palette,
+  species,
+  compact = false,
+}: {
+  history: number[][]
+  palette: Palette
+  species: number
+  compact?: boolean
+}) {
+  const width = compact ? 280 : 420
+  const height = compact ? 26 : 112
+  const padY = compact ? 2 : 8
+  const colors = palettes[palette]
+  let maxVal = 20
+  for (const sample of history) {
+    for (let t = 0; t < species; t++) {
+      if ((sample[t] ?? 0) > maxVal) maxVal = sample[t]
+    }
+  }
+  maxVal = Math.ceil(maxVal * 1.12)
+  const count = history.length
+  const denom = Math.max(1, HISTORY_LEN - 1)
+  const xOffset = compact && count < HISTORY_LEN ? HISTORY_LEN - count : 0
+  return (
+    <svg
+      className={'pop-graph' + (compact ? ' compact' : '')}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label="Species population history"
+    >
+      {!compact &&
+        [0.25, 0.5, 0.75].map((f) => (
+          <line
+            key={f}
+            x1="0"
+            x2={width}
+            y1={padY + (height - padY * 2) * f}
+            y2={padY + (height - padY * 2) * f}
+            stroke="#d4d4cc"
+            strokeWidth="1"
+          />
+        ))}
+      {Array.from({ length: species }, (_, t) => {
+        const stroke = readableColor(colors[t])
+        if (count === 0) return null
+        if (count === 1) {
+          const y = height - padY - ((history[0][t] ?? 0) / maxVal) * (height - padY * 2)
+          return (
+            <line
+              key={t}
+              x1="0"
+              x2={width}
+              y1={y}
+              y2={y}
+              stroke={stroke}
+              strokeWidth={compact ? 1.5 : 2}
+              strokeOpacity="0.9"
+            />
+          )
+        }
+        const d = history
+          .map((sample, i) => {
+            const x = ((i + xOffset) / denom) * width
+            const y = height - padY - ((sample[t] ?? 0) / maxVal) * (height - padY * 2)
+            return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
+          })
+          .join(' ')
+        return (
+          <path
+            key={t}
+            d={d}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={compact ? 1.6 : 2.1}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            strokeOpacity="0.95"
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
+export function Ecology({
+  c,
+  update,
+  world,
+  history,
+  counts,
+  births,
+  deaths,
+  feeds,
+  onBoost,
+}: SettingsProps & {
+  world: World
+  history: number[][]
+  counts: number[]
+  births: number
+  deaths: number
+  feeds: number
+  onBoost: () => void
+}) {
+  const colors = palettes[c.palette].slice(0, c.species)
+  const letter = (i: number) => String.fromCharCode(65 + i)
+  return (
+    <>
+      <p>
+        Cells burn energy, feed during predatory chases, share vitality in mutual pairs, divide when
+        well-fed, and fade away when starved.
+      </p>
+      <div className="eco-chart-box">
+        <PopulationGraph history={history} palette={c.palette} species={c.species} />
+        <div className="eco-metrics">
+          <span>
+            <b>+{births.toLocaleString('en-US')}</b> births
+          </span>
+          <span>
+            <b>−{deaths.toLocaleString('en-US')}</b> deaths
+          </span>
+          <span>
+            <b>{feeds.toLocaleString('en-US')}</b> feeds
+          </span>
+        </div>
+      </div>
+      <div className="eco-legend">
+        {colors.map((color, i) => (
+          <span key={i}>
+            <i style={{ background: color }} />
+            <b>{letter(i)}</b>
+            <small>{(counts[i] ?? 0).toLocaleString('en-US')}</small>
+          </span>
+        ))}
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!c.ecology}
+          onChange={() => update({ ecology: !c.ecology })}
+        />
+        Enable life cycle (energy, mitosis &amp; death)
+      </label>
+      <Slider
+        label="Metabolism"
+        min={0}
+        max={100}
+        value={c.metabolism ?? 42}
+        unit="%"
+        onChange={(metabolism) => update({ metabolism })}
+      />
+      <Slider
+        label="Feeding & transfer"
+        min={0}
+        max={100}
+        value={c.feeding ?? 68}
+        unit="%"
+        onChange={(feeding) => update({ feeding })}
+      />
+      <Slider
+        label="Size mutation"
+        min={0}
+        max={100}
+        value={c.mutation ?? 35}
+        unit="%"
+        onChange={(mutation) => update({ mutation })}
+      />
+      <div className="actions morph-actions">
+        <button onClick={() => update(ecologyPreset(c.preset, c.seed))}>Reset ecology</button>
+        <button
+          className="primary"
+          title="Boost all cells' energy to trigger growth and division"
+          onClick={() => {
+            world.boostVitality()
+            onBoost()
+          }}
+        >
+          <Sparkles />
+          Bloom wave
+        </button>
+      </div>
+    </>
+  )
+}
+
+export function FluidField({
+  c,
+  update,
+  world,
+  onAction,
+}: SettingsProps & {
+  world: World
+  onAction: (message: string) => void
+}) {
+  return (
+    <>
+      <p>
+        Cells leave diffusing colored pheromone wisps and steer toward nutrient blooms. Use the Feed
+        brush on the canvas to paint fresh food patches.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={!!c.field} onChange={() => update({ field: !c.field })} />
+        Enable nutrient &amp; pheromone field
+      </label>
+      <Slider
+        label="Nutrient attraction"
+        min={0}
+        max={100}
+        value={c.fieldStrength ?? 55}
+        unit="%"
+        onChange={(fieldStrength) => update({ fieldStrength })}
+      />
+      <Slider
+        label="Pheromone trails"
+        min={0}
+        max={100}
+        value={c.fieldPheromone ?? 48}
+        unit="%"
+        onChange={(fieldPheromone) => update({ fieldPheromone })}
+      />
+      <Slider
+        label="Field visibility"
+        min={0}
+        max={100}
+        value={c.fieldOpacity ?? 56}
+        unit="%"
+        onChange={(fieldOpacity) => update({ fieldOpacity })}
+      />
+      <div className="actions morph-actions">
+        <button
+          onClick={() => {
+            world.clearField()
+            onAction('Field cleared')
+          }}
+        >
+          Clear field
+        </button>
+        <button onClick={() => update(fieldPreset(c.preset, c.seed))}>Reset field</button>
+        <button
+          className="primary"
+          onClick={() => {
+            if (!c.field) update({ field: true })
+            world.seedBlooms(5, false)
+            onAction('Nutrient blooms added')
+          }}
+        >
+          <Droplets />
+          Seed blooms
+        </button>
+      </div>
+    </>
+  )
+}
+
 export function Display({ c, update }: SettingsProps) {
   return (
     <>
@@ -427,14 +710,6 @@ export function Display({ c, update }: SettingsProps) {
         value={c.size}
         unit="%"
         onChange={(size) => update({ size })}
-      />
-      <Slider
-        label="Membrane glow"
-        min={0}
-        max={100}
-        value={c.membrane ?? 0}
-        unit="%"
-        onChange={(membrane) => update({ membrane })}
       />
       <label className="check">
         <input type="checkbox" checked={!!c.nuclei} onChange={() => update({ nuclei: !c.nuclei })} />
@@ -467,26 +742,42 @@ export function Guide() {
               {
                 [
                   'Layered groups chase neighboring colors.',
-                  'Strong rotation pulls particles into eddies.',
-                  'Like colors push apart into repeating patterns.',
-                  'Bands of species pursue each other in waves.',
-                  'Pairs form dense cores and loose outer shells.',
-                  'Neighboring species gather into rosettes.',
+                  'Spinning spiral flowers divide and orbit around darting micro-fauna.',
+                  'Self-propelled flocks and comets sweep across the dish.',
+                  'Dense interlocking eddies weave into swirling currents.',
+                  'Fast rainbow schools stream past each other in ribbons.',
+                  'Eight species twist into spirals, rosettes, and weaving chains.',
                 ][i]
               }
             </dd>
           </div>
         ))}
       </dl>
+      <h3>Ecology &amp; life cycle</h3>
+      <p>
+        When enabled, cells absorb ambient nutrients, transfer energy on predatory chases, and share
+        vitality when mutually attracted. Well-fed cells swell and pulse before dividing into
+        slightly mutated daughter cells with an expanding mitosis ring; starving cells shrink and
+        fade away. Watch population waves unfold in the live strip below the canvas or open Ecology
+        &amp; life to toggle it, tune metabolism, feeding, and mutation, or use Bloom wave to
+        boost every cell&apos;s energy for a burst of growth and division.
+      </p>
+      <h3>Nutrient &amp; pheromone field</h3>
+      <p>
+        When enabled, a diffusing chemical fluid sits beneath the cells. Organisms leave faint
+        colored pheromone trails, steer toward nutrient blooms, and gain energy when feeding
+        from them. Use the Feed tool on the canvas to paint food patches, or open Fluid field to
+        toggle it, tune attraction and visibility, clear the field, or seed fresh blooms.
+      </p>
       <h3>Shape a world</h3>
       <p>
-        Press and drag to attract, repel, swirl, seed or erase particles. Choose a color with the seed
-        tool. Use the hand to pan when zoomed in. Right-drag to pan with any tool.
+        Press and drag to attract, repel, swirl, seed, feed or erase particles. Choose a color with
+        the seed tool. Use the hand to pan when zoomed in. Right-drag to pan with any tool.
       </p>
       <p>
         Increase the force radius to reach more neighbors. Raise friction to slow particles down. Adjust
         individual relationships in the interaction matrix, customize each species&apos; form and size in
-        Species forms, and tune membrane glow or cell nuclei in Display settings.
+        Species forms, and toggle cell nuclei in Display settings.
       </p>
       <h3>Playback and saving</h3>
       <p>
@@ -496,6 +787,17 @@ export function Guide() {
       <p>
         Save world keeps a snapshot in this browser, including velocities and rules. The camera downloads
         the current view as a PNG.
+      </p>
+      <p className="guide-license">
+        © 2026{' '}
+        <a href="https://github.com/KausLol" target="_blank" rel="noopener">
+          KausLol
+        </a>
+        . Licensed under the{' '}
+        <a href="https://opensource.org/license/mit/" target="_blank" rel="noopener">
+          MIT License
+        </a>
+        .
       </p>
     </>
   )

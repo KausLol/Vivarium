@@ -26,14 +26,16 @@ The two directions are independent. Positive values pull particles together, and
 
 | Control | What you can do |
 | --- | --- |
-| **Ecosystem** | Switch between Colonies, Vortex, Lattice, Tides, Orbits, and Bloom. Use **Randomize** for new rules and starting positions. |
+| **Ecosystem** | Switch between Colonies, Rosettes, Swarm, Cyclones, Ribbons, and Helix—each tuned with its own morphology and life-cycle balance. Use **Randomize** for new rules, forms, and starting positions. |
 | **Parameters** | Simulate up to 6,000 particles across eight species. Adjust force radius, friction, and motion trails as the world runs. |
 | **Species forms** | Choose a shape and size for each species. Enable size-based collisions to give larger particles more space. |
-| **Canvas tools** | Drag to attract, repel, swirl, or erase particles. Select **Seed**, choose a species color, and paint new particles into the world. |
+| **Ecology & life** | Toggle energy-driven life cycles where cells feed, share vitality, divide into slightly mutated daughters, and fade when starved. Inspect live population waves in the sparkline strip, tune metabolism, feeding, and mutation, or trigger a **Bloom wave**. |
+| **Fluid field** | Toggle the diffusing nutrient and pheromone fluid backdrop. Organisms leave soft colored trails and steer toward food blooms that fuel growth. |
+| **Canvas tools** | Drag to attract, repel, swirl, feed nutrient blooms, or erase particles. Select **Seed**, choose a species color, and paint new particles into the world. |
 | **Playback** | Press <kbd>Space</kbd> to pause or resume. Step forward one tick, change speed from 0.5× to 4×, or restart with the same seed and current settings. |
-| **Display settings** | Switch palettes, adjust membranes, toggle cell nuclei, or let particles wrap across the edges. |
+| **Display settings** | Switch palettes, resize particles, toggle cell nuclei or the reference grid, and let particles wrap across the edges. |
 
-**Save world** captures positions, velocities, rules, and simulation time. Reopen a snapshot from **My worlds** to continue the simulation. Saves stay in the current browser profile on the same site, so clearing site data removes them. Use the camera to download a PNG of the current view.
+**Save world** captures positions, velocities, energy, mutated sizes, population history, nutrient/pheromone fields, rules, and simulation time. Reopen a snapshot from **My worlds** to continue the simulation. Saves stay in the current browser profile on the same site, so clearing site data removes them. Use the camera to download a PNG of the current view.
 
 ## Run locally
 
@@ -67,9 +69,9 @@ Tests use Edge on Windows and Chromium elsewhere. If Chromium is missing, run `n
 
 ## How it works
 
-- [Simulation engine](src/simulation.ts) — TypeScript updates the world at 32 ticks per simulated second. A spatial grid limits each particle's search to nearby cells. Each pair is evaluated once, with a separate force for each direction.
-- [Renderer](src/viewport.ts) — Canvas 2D draws the species, motion trails, and zoomed view.
-- [Interface](src/main.tsx) — React connects playback, pointer input, and saved worlds to the engine. The [control panels](src/controls.tsx) handle rule and species edits.
+- [Simulation engine](src/simulation.ts) - TypeScript updates the world at 32 ticks per simulated second. A spatial grid limits each particle's search to nearby cells. Each pair is evaluated once, with a separate force for each direction.
+- [Renderer](src/viewport.ts) - Canvas 2D draws the species, motion trails, and zoomed view.
+- [Interface](src/main.tsx) - React connects playback, pointer input, and saved worlds to the engine. The [control panels](src/controls.tsx) handle rule and species edits.
 
 ## License
 
